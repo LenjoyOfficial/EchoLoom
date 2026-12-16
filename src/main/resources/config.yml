@@ -1,0 +1,97 @@
+# EchoLoom Configuration
+
+network:
+  # Maximum Euclidean distance (in blocks) for two Anchors to establish an acoustic link.
+  max-link-radius: 24
+  # Cell side length (in blocks) for the 3D Spatial Hash Grid.
+  spatial-grid-cell-size: 16
+
+acoustics:
+  # Maximum total acoustic weight (distance + medium attenuation) before a link severs.
+  max-attenuation-cost: 32.0
+  # Attenuation added per intervening glass or transparent non-wool block.
+  glass-attenuation-per-block: 1.5
+  # Attenuation added per intervening opaque solid block (wool/carpets always sever immediately).
+  solid-attenuation-per-block: 12.0
+  # Weight reduction per intervening non-anchor Amethyst Block along the beam.
+  amethyst-amplification-per-block: -1.5
+  # Strictly positive floor for edge weights (required for Dijkstra shortest-path routing).
+  min-edge-weight: 0.5
+  # Pulse travel speed along links (blocks per tick).
+  pulse-travel-speed: 4.0
+  # Minimum tick delay per hop between linked Anchors.
+  min-hop-delay-ticks: 2
+
+pulses:
+  # Base pulse amplitude for Chime Emitters (Note Blocks).
+  chime-base-amplitude: 40.0
+  # Base pulse amplitude for Toll Emitters (Bells).
+  bell-base-amplitude: 60.0
+  # Amplitude multiplier per redstone signal strength point (1-15) for Bullseye Emitters (Target Blocks).
+  target-amplitude-per-signal: 4.0
+  # Amplitude lost per unit of edge acoustic weight traversed.
+  amplitude-decay-per-weight: 0.8
+  # Minimum ticks between emissions from the same Emitter Anchor.
+  emitter-cooldown-ticks: 10
+  # Maximum number of hops a single pulse may traverse before dissipating.
+  max-hops: 16
+
+interference:
+  # Fixed capacity of each Relay/Receiver's sliding-window Ring Buffer.
+  ring-buffer-capacity: 16
+  # Coincidence window (in ticks) for two converging pulses at a Relay to interfere.
+  window-ticks: 6
+  # Multiplier applied when two pulses constructively interfere into an Overdrive pulse.
+  constructive-multiplier: 1.5
+  # Hard ceiling on Overdrive pulse amplitude.
+  max-overdrive-amplitude: 120.0
+  # Maximum semitone difference (1..N) that causes destructive cancellation.
+  dissonance-max-semitones: 2
+
+stability:
+  # Maximum scheduled pulses popped and processed from the Min-Heap per server tick.
+  max-pulses-per-tick: 64
+  # Hard safety ceiling on total queued pulses in the scheduler.
+  max-queued-pulses: 1024
+  # Maximum stability value per connected Resonance Cluster (maps to 0.0-1.0 on BossBar).
+  cluster-max-stability: 100.0
+  # Stability threshold below which a cluster throttles new emissions.
+  cluster-throttle-threshold: 15.0
+  # Stability drained per newly emitted pulse.
+  cost-per-pulse: 5.0
+  # Stability regenerated per second per cluster.
+  regen-per-second: 10.0
+  # Maximum concurrent in-flight pulses allowed in a single cluster.
+  max-active-pulses-per-cluster: 32
+
+receivers:
+  # Effect radius (in blocks) for standard and Overdrive pulses.
+  radius-standard: 5.0
+  radius-overdrive: 8.0
+  kinetic:
+    # Base launch velocity and safety cap.
+    base-velocity: 0.9
+    max-velocity: 1.8
+  mending:
+    # Crop growth stages advanced and Regeneration duration (in ticks).
+    crop-stages-standard: 1
+    crop-stages-overdrive: 3
+    regen-duration-standard-ticks: 60
+    regen-duration-overdrive-ticks: 100
+  warding:
+    # Damage dealt to nearby Monster entities and debuff duration (in ticks).
+    damage-standard: 4.0
+    damage-overdrive: 8.0
+    debuff-duration-ticks: 60
+
+visuals:
+  # Radius around players holding the Tuning Fork within which acoustic links are rendered.
+  link-visual-radius: 32
+  # Refresh cadence (in ticks) for link particle beams.
+  link-visual-interval-ticks: 8
+  # Distance (in blocks) between consecutive particles along a rendered beam.
+  link-particle-spacing: 0.6
+
+persistence:
+  # Dirty-flagged autosave interval (in seconds).
+  autosave-interval-seconds: 300

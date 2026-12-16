@@ -1,0 +1,14 @@
+name: EchoLoom
+version: '${version}'
+
+main: me.lenjoy.echoloom.EchoLoomPlugin
+api-version: '26.3'
+load: POSTWORLD
+
+commands:
+  echoloom:
+    description: Main command for the EchoLoom plugin.
+    permission: echoloom.command
+    usage: /<command> <subcommand>
+    permission-message: You do not have permission to use this command.
+    aliases: [ el ]
