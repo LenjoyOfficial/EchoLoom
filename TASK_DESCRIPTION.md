@@ -67,13 +67,31 @@ Each attuned block takes a role determined by its `Material`:
 - Two Anchors in the same world automatically form an undirected **Resonance Link** when:
   - Their Euclidean distance is within the configured maximum resonance radius (default: 24 blocks).
   - An acoustic line-of-sight scan between their block centers succeeds without exceeding the maximum attenuation threshold.
-- **Medium Attenuation Rules** (evaluated for every intermediate block between the two Anchor centers):
-  - **Air & passable non-solid blocks:** Zero extra attenuation (cost equals Euclidean distance).
-  - **Glass & transparent non-wool blocks:** Small attenuation penalty per traversed block.
-  - **Amethyst Blocks (non-anchor crystals placed in the beam's path):** Slight *negative* attenuation (amplification bonus, clamped so edge weight stays strictly positive—a critical invariant for Dijkstra's algorithm!).
-  - **Wool & Carpets (`Tag.WOOL`, `Tag.WOOL_CARPETS`):** Complete sound absorption—immediately severs/blocks the link. Players can use pistons pushing wool blocks as live acoustic switches and shutters.
-  - **Other opaque solid blocks:** Heavy attenuation penalty or hard block (configurable), allowing thin walls to muffle sound while thick walls block it completely.
-- **Edge Attributes:** Every link stores its positive **acoustic weight** (used by shortest-path routing and amplitude decay) and its **travel delay in ticks** (proportional to distance so pulses visibly travel through space).
+- **Medium Attenuation Rules** (evaluated for every intermediate block traversed along the 3D segment between the two Anchor block centers, skipping the start and end Anchor blocks themselves):
+  - **Air & passable non-solid blocks:** `+0.0` attenuation (raw cost equals Euclidean distance $d$).
+  - **Glass & transparent non-wool blocks:** Small positive attenuation penalty per traversed block (`acoustics.glass-attenuation-per-block`, default `+1.5`).
+  - **Amethyst Blocks (non-anchor crystals placed in the beam's path):** Negative attenuation / amplification bonus per traversed block (`acoustics.amethyst-amplification-per-block`, default `-1.5`), lowering the edge's weight so Dijkstra prefers amplified paths and pulses lose less amplitude.
+  - **Wool & Carpets (`Tag.WOOL`, `Tag.WOOL_CARPETS`):** Complete sound absorption—immediately severs/blocks the link regardless of distance. Players can use pistons pushing wool blocks as live acoustic switches and shutters.
+  - **Other opaque solid blocks:** Heavy attenuation penalty per traversed block (`acoustics.solid-attenuation-per-block`, default `+12.0`), allowing thin 1–2 block walls to muffle a short link while thicker walls push total cost past the cutoff and block it completely.
+- **Acoustic Edge Weight (`double weight`):**
+  - **Formula:** Sum the Euclidean distance $d$ between the two Anchor centers and the per-block medium modifiers for all intervening blocks:
+    $$\text{rawWeight} = d + \sum_{\text{block}} \Delta_{\text{medium}}(\text{block})$$
+  - **Cutoff:** If $\text{rawWeight} > \text{acoustics.max-attenuation-cost}$ (default `32.0`), the link fails to form (or severs on revalidation).
+  - **Positive Floor Clamp:** Valid links clamp their stored weight to:
+    $$\text{weight} = \max(\text{rawWeight},\; \text{acoustics.min-edge-weight})$$
+    (default floor `0.5`). Keeping every edge weight strictly positive (`double`, not truncated to `int`) is a required invariant for Dijkstra's shortest-path algorithm and prevents zero/negative cycles when multiple Amethyst Blocks line a beam.
+  - **Where `weight` is Used:**
+    - *Shortest-Path Routing:* Dijkstra minimizes cumulative `weight`, routing pulses around muffled walls and through amethyst-amplified corridors.
+    - *Amplitude Decay:* Each traversed hop reduces pulse amplitude by `weight * pulses.amplitude-decay-per-weight` (default `0.8`).
+    - *Beam Visualization:* Comparing `weight` against $d$ (and `max-attenuation-cost`) tints rendered link beams (e.g., bright aqua when amplified `weight < d`, clean cyan when clear `weight ≈ d`, amber when muffled `weight > d`).
+- **Travel Delay (`int delayTicks`):**
+  - **Formula:** Derived from the physical Euclidean distance $d$ divided by `acoustics.pulse-travel-speed` (default `4.0` blocks/tick), floored by `acoustics.min-hop-delay-ticks` (default `2` ticks):
+    $$\text{delayTicks} = \max\left(\text{min-hop-delay-ticks},\; \text{round}\left(\frac{d}{\text{pulse-travel-speed}}\right)\right)$$
+    For example, at default settings (`speed = 4.0`, `min = 2`), a 1–8 block link takes `2` ticks, a 16-block link takes `4` ticks, and a 24-block link takes `6` ticks.
+  - **Design Invariants:**
+    - `delayTicks` is strictly positive ($\ge 1$, default $\ge 2$) so scheduled hops always advance forward in simulation time and pulses visibly travel hop-by-hop across space.
+    - `delayTicks` depends only on Euclidean distance $d$ (not medium attenuation), keeping undirected edges symmetric and letting players reliably synchronize converging Relay branches within `interference.window-ticks` (default `6` ticks) even when one branch passes through glass or amethyst.
+  - **Where `delayTicks` is Used:** When a pulse leaves an Anchor along an edge, `PulseScheduler` inserts the next hop into the Binary Min-Heap with `arrivalTick = currentTick + edge.delayTicks`.
 
 ### 3.4 Pulse Propagation & Interference Mechanics
 - A **Harmonic Pulse** carries: unique wave ID, current Anchor ID, source cluster ID, frequency (0–24), remaining amplitude, Overdrive flag, hop count, and either a precomputed path (for targeted routing) or broadcast state (for flood waves).

@@ -1,10 +1,14 @@
 package me.lenjoy.echoloom.structure;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
 
 public final class DisjointSet<T> {
 	private final Map<T, T> parent = new HashMap<>();
@@ -61,9 +65,7 @@ public final class DisjointSet<T> {
 
 		parent.put(rootY, rootX);
 		size.put(rootX, size.get(rootX) + size.get(rootY));
-
-		if (Objects.equals(rank.get(rootX), rank.get(rootY)))
-			rank.put(rootX, Math.max(rank.get(rootX), rank.get(rootY) + 1));
+		rank.put(rootX, Math.max(rank.get(rootX), rank.get(rootY) + 1));
 
 		spliceRings(rootX, rootY);
 		setCount--;
@@ -101,6 +103,38 @@ public final class DisjointSet<T> {
 		final T temp = next.get(a);
 		next.put(a, next.get(b));
 		next.put(b, temp);
+	}
+
+	public void rebuildComponents(final Collection<T> collection, final Function<T, Collection<T>> neigborProvider) {
+		int oldSetCount = 0;
+		final Set<T> members = new HashSet<>();
+
+		for (final T item : collection) {
+			if (members.addAll(getSetElements(item)))
+				oldSetCount++;
+		}
+
+		if (members.isEmpty())
+			return;
+
+		for (final T item : members) {
+			parent.put(item, item);
+			rank.put(item, 0);
+			size.put(item, 1);
+			next.put(item, item);
+		}
+
+		setCount = setCount - oldSetCount + members.size();
+
+		for (final T u : members) {
+			final Collection<T> neighbors = neigborProvider.apply(u);
+
+			if (neighbors != null)
+				for (final T v : neighbors) {
+					if (members.contains(v))
+						unionByRank(u, v);
+				}
+		}
 	}
 
 	public boolean contains(final T element) {
@@ -150,12 +184,25 @@ public final class DisjointSet<T> {
 			next.remove(root);
 			setCount--;
 		} else {
-			T prev = element;
-			while (!next.get(prev).equals(element)) {
-				prev = next.get(prev);
+			// New root is the
+			final T newRoot = next.get(element);
+			T curr = newRoot;
+
+			while (true) {
+				parent.put(curr, newRoot);
+
+				final T next = this.next.get(curr);
+				if (next.equals(element)) {
+					this.next.put(curr, newRoot);
+					break;
+				}
+
+				curr = next;
 			}
-			next.put(prev, next.get(element));
+
 			next.remove(element);
+			size.put(newRoot, newSize);
+			rank.put(newRoot, newSize == 1 ? 0 : 1);
 		}
 
 		parent.remove(element);

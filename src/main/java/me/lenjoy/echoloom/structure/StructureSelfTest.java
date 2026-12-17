@@ -25,6 +25,7 @@ public final class StructureSelfTest {
 		runSuite("SpatialHashGrid", StructureSelfTest::testSpatialHashGrid, failures);
 		runSuite("RingBuffer", StructureSelfTest::testRingBuffer, failures);
 		runSuite("DisjointSet", StructureSelfTest::testDisjointSet, failures);
+		runSuite("DisjointSet.rebuildComponents", StructureSelfTest::testDisjointSetRebuildComponents, failures);
 		runSuite("BinaryMinHeap", StructureSelfTest::testBinaryMinHeap, failures);
 		runSuite("WeightedGraph", StructureSelfTest::testWeightedGraph, failures);
 
@@ -183,6 +184,94 @@ public final class StructureSelfTest {
 		check(!ds.unionByRank(99, 1), "unionByRank with missing element should return false");
 		expectThrows(IllegalArgumentException.class, () -> ds.getSetSize(99), "getSetSize on missing element");
 		expectThrows(IllegalArgumentException.class, () -> ds.getSetElements(99), "getSetElements on missing element");
+	}
+
+	public static void testDisjointSetRebuildComponents() {
+		// 1. Severing a bridge edge splits one cluster into two without affecting unrelated clusters
+		final DisjointSet<Integer> ds = new DisjointSet<>();
+		final WeightedGraph<Integer> graph = new WeightedGraph<>(1, 2);
+		for (int i = 1; i <= 6; i++) {
+			ds.makeSet(i);
+			graph.addVertex(i);
+		}
+
+		// Cluster A: 1 - 2 - 3 - 4, Cluster B: 5 - 6
+		graph.putEdge(1, 2, 1.0, 2);
+		graph.putEdge(2, 3, 1.0, 2);
+		graph.putEdge(3, 4, 1.0, 2);
+		graph.putEdge(5, 6, 1.0, 2);
+		ds.unionBySize(1, 2);
+		ds.unionBySize(2, 3);
+		ds.unionBySize(3, 4);
+		ds.unionBySize(5, 6);
+
+		graph.removeEdge(2, 3);
+		ds.rebuildComponents(List.of(2, 3), graph::getNeighbors);
+
+		check(ds.areConnected(1, 2), "1 and 2 should stay connected after severing 2-3");
+		check(ds.areConnected(3, 4), "3 and 4 should stay connected after severing 2-3");
+		check(!ds.areConnected(2, 3), "2 and 3 should be disconnected after severing bridge 2-3");
+		checkEquals(2, ds.getSetSize(1), "split cluster {1,2} size");
+		checkEquals(2, ds.getSetSize(3), "split cluster {3,4} size");
+		checkEquals(Set.of(1, 2), new HashSet<>(ds.getSetElements(1)), "split cluster {1,2} elements");
+		checkEquals(Set.of(3, 4), new HashSet<>(ds.getSetElements(4)), "split cluster {3,4} elements");
+		check(ds.areConnected(5, 6), "unrelated cluster {5,6} should remain connected");
+		checkEquals(2, ds.getSetSize(5), "unrelated cluster {5,6} size unchanged");
+		checkEquals(Set.of(5, 6), new HashSet<>(ds.getSetElements(6)), "unrelated cluster {5,6} elements unchanged");
+
+		// 2. Severing a non-bridge edge in a cycle keeps the cluster intact
+		final DisjointSet<Integer> cycleDs = new DisjointSet<>();
+		final WeightedGraph<Integer> cycleGraph = new WeightedGraph<>(1, 2);
+		for (int i = 1; i <= 4; i++) {
+			cycleDs.makeSet(i);
+			cycleGraph.addVertex(i);
+		}
+		cycleGraph.putEdge(1, 2, 1.0, 2);
+		cycleGraph.putEdge(2, 3, 1.0, 2);
+		cycleGraph.putEdge(3, 4, 1.0, 2);
+		cycleGraph.putEdge(4, 1, 1.0, 2);
+		cycleDs.unionByRank(1, 2);
+		cycleDs.unionByRank(2, 3);
+		cycleDs.unionByRank(3, 4);
+
+		cycleGraph.removeEdge(2, 3);
+		cycleDs.rebuildComponents(List.of(2), cycleGraph::getNeighbors);
+
+		check(cycleDs.areConnected(2, 3), "cycle remains connected via alternate path 2-1-4-3");
+		checkEquals(4, cycleDs.getSetSize(1), "cycle cluster size remains 4");
+		checkEquals(Set.of(1, 2, 3, 4), new HashSet<>(cycleDs.getSetElements(3)), "all 4 elements remain in ring");
+
+		// 3. Removing a bridge vertex (removeElement + rebuildComponents) splits neighbors into singletons
+		final DisjointSet<Integer> bridgeDs = new DisjointSet<>();
+		final WeightedGraph<Integer> bridgeGraph = new WeightedGraph<>(1, 2);
+		for (int i = 1; i <= 3; i++) {
+			bridgeDs.makeSet(i);
+			bridgeGraph.addVertex(i);
+		}
+		bridgeGraph.putEdge(1, 2, 1.0, 2);
+		bridgeGraph.putEdge(2, 3, 1.0, 2);
+		bridgeDs.unionBySize(1, 2);
+		bridgeDs.unionBySize(2, 3);
+
+		bridgeGraph.removeVertex(2);
+		check(bridgeDs.removeElement(2), "removeElement on bridge node 2");
+		bridgeDs.rebuildComponents(List.of(1, 3), bridgeGraph::getNeighbors);
+
+		check(!bridgeDs.contains(2), "removed bridge node 2 should not exist");
+		check(!bridgeDs.areConnected(1, 3), "1 and 3 should be disconnected after bridge removal");
+		checkEquals(1, bridgeDs.getSetSize(1), "isolated node 1 size");
+		checkEquals(1, bridgeDs.getSetSize(3), "isolated node 3 size");
+		checkEquals(Set.of(1), new HashSet<>(bridgeDs.getSetElements(1)), "isolated node 1 elements");
+		checkEquals(Set.of(3), new HashSet<>(bridgeDs.getSetElements(3)), "isolated node 3 elements");
+
+		// 4. Empty collection and null-returning neighborProvider are handled safely
+		ds.rebuildComponents(List.of(), graph::getNeighbors);
+		checkEquals(Set.of(1, 2), new HashSet<>(ds.getSetElements(1)), "empty rebuild leaves sets unchanged");
+
+		ds.rebuildComponents(List.of(1), node -> null);
+		check(!ds.areConnected(1, 2), "null neighborProvider isolates all members of rebuilt component");
+		checkEquals(1, ds.getSetSize(1), "isolated node 1 size after null neighbors");
+		checkEquals(1, ds.getSetSize(2), "isolated node 2 size after null neighbors");
 	}
 
 	public static void testBinaryMinHeap() {

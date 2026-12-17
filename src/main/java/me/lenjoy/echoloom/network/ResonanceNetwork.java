@@ -2,6 +2,7 @@ package me.lenjoy.echoloom.network;
 
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Logger;
 
 import me.lenjoy.echoloom.EchoLoomPlugin;
 import me.lenjoy.echoloom.model.Anchor;
@@ -16,7 +17,8 @@ import org.bukkit.block.Block;
 
 public final class ResonanceNetwork {
 
-	private int idCounter = 0;
+	private final Logger LOGGER = EchoLoomPlugin.getInstance().getLogger();
+
 	private final SpatialHashGrid<Anchor> grid = new SpatialHashGrid<>(EchoLoomPlugin.getConfiguration().SPATIAL_GRID_CELL_SIZE);
 	private final WeightedGraph<Anchor> graph = new WeightedGraph<>(EchoLoomPlugin.getConfiguration().MIN_EDGE_WEIGHT, EchoLoomPlugin.getConfiguration().MIN_HOP_DELAY_TICKS);
 	private final DisjointSet<Anchor> disjointSet = new DisjointSet<>();
@@ -26,12 +28,19 @@ public final class ResonanceNetwork {
 		if (grid.contains(location))
 			return false;
 
+		int id = 0;
+		while (getAnchorById(id) != null)
+			id++;
+
 		final AnchorRole role = AnchorRole.fromMaterial(block.getBlockData().getMaterial());
-		final Anchor anchor = new Anchor(idCounter++, location, role);
+		final Anchor anchor = new Anchor(id, location, role);
 
 		grid.put(location, anchor);
 		graph.addVertex(anchor);
 		disjointSet.makeSet(anchor);
+
+		connectNearbyAnchors(anchor);
+		LOGGER.info("Anchor attuned at " + location + " with ID: " + id + " and role: " + role);
 		return true;
 	}
 
@@ -39,6 +48,9 @@ public final class ResonanceNetwork {
 		final Anchor removed = grid.remove(location);
 		if (removed == null)
 			return false;
+
+		for (final Anchor neighbor : graph.getNeighbors(removed))
+			severLink(removed.getId(), neighbor.getId());
 
 		graph.removeVertex(removed);
 		disjointSet.removeElement(removed);
@@ -49,23 +61,38 @@ public final class ResonanceNetwork {
 		final World world = Bukkit.getWorld(anchor.getPosition().worldId());
 
 		for (final Map.Entry<BlockKey, Anchor> entry : grid.queryRadius(anchor.getPosition(), EchoLoomPlugin.getConfiguration().MAX_LINK_RADIUS).entrySet()) {
-			if (!world.isChunkLoaded(entry.getKey().x(), entry.getKey().z()))
+			if (anchor.getId() == entry.getValue().getId() || !world.isChunkLoaded(world.getChunkAt(entry.getKey().x(), entry.getKey().z())))
 				continue;
 
 			final AcousticLinkResult result = tryLink(anchor, entry.getValue());
 			if (result.connected()) {
 				graph.putEdge(anchor, entry.getValue(), result.weight(), result.delayTicks());
-				disjointSet.unionByRank()
+				disjointSet.unionBySize(anchor, entry.getValue());
+
+				LOGGER.info("Connected anchors: " + anchor.getId() + " <-> " + entry.getValue().getId() + " | Weight: " + result.weight() + ", Delay: " + result.delayTicks());
 			}
 		}
 	}
 
 	public AcousticLinkResult tryLink(final Anchor source, final Anchor target) {
+		final AcousticLinkResult result = AcousticRaycaster.evaluateLink(Bukkit.getWorld(source.getPosition().worldId()), source.getPosition(), target.getPosition());
 
+		LOGGER.info("Evaluating link between anchors: " + source.getId() + " <-> " + target.getId() + " | Connected: " + result.connected() + ", Weight: " + result.weight() + ", Delay: " + result.delayTicks());
+		return result;
 	}
 
 	public boolean severLink(final int sourceId, final int targetId) {
+		final Anchor source = getAnchorById(sourceId);
+		final Anchor target = getAnchorById(targetId);
 
+		if (source == null || target == null)
+			return false;
+
+		graph.removeEdge(source, target);
+		disjointSet.rebuildComponents(List.of(source, target), graph::getNeighbors);
+
+		LOGGER.info("Severed link between anchors: " + sourceId + " <-> " + targetId);
+		return true;
 	}
 
 	public Anchor getAnchorAt(final BlockKey location) {
