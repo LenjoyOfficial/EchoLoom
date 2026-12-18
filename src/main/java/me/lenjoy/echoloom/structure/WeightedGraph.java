@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 
+import org.jetbrains.annotations.Nullable;
+
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 
@@ -89,13 +91,17 @@ public final class WeightedGraph<T> {
 		return adjacencyList.containsKey(vertex);
 	}
 
-	public boolean hasEdge(final T from, final T to) {
+	public @Nullable Edge<T> getEdge(T from, T to) {
 		for (final Edge<T> edge : adjacencyList.get(from)) {
 			if (edge.target.equals(to))
-				return true;
+				return edge;
 		}
 
-		return false;
+		return null;
+	}
+
+	public boolean hasEdge(final T from, final T to) {
+		return getEdge(from, to) != null;
 	}
 
 	public List<T> getVertices() {

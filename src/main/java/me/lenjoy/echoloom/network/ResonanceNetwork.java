@@ -1,5 +1,7 @@
 package me.lenjoy.echoloom.network;
 
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.logging.Logger;
@@ -22,6 +24,10 @@ public final class ResonanceNetwork {
 	private final SpatialHashGrid<Anchor> grid = new SpatialHashGrid<>(EchoLoomPlugin.getConfiguration().SPATIAL_GRID_CELL_SIZE);
 	private final WeightedGraph<Anchor> graph = new WeightedGraph<>(EchoLoomPlugin.getConfiguration().MIN_EDGE_WEIGHT, EchoLoomPlugin.getConfiguration().MIN_HOP_DELAY_TICKS);
 	private final DisjointSet<Anchor> disjointSet = new DisjointSet<>();
+
+	// -----------------------------------------------------------------------------------
+	// Stage 2.1
+	// -----------------------------------------------------------------------------------
 
 	public boolean attuneAnchor(final Block block) {
 		final BlockKey location = new BlockKey(block.getLocation());
@@ -56,6 +62,39 @@ public final class ResonanceNetwork {
 		disjointSet.removeElement(removed);
 		return true;
 	}
+
+	public boolean isLinked(final Anchor a1, final Anchor a2) {
+		return graph.hasEdge(a1, a2);
+	}
+
+	public WeightedGraph.Edge<Anchor> getLink(Anchor a1, Anchor a2) {
+		return graph.getEdge(a1, a2);
+	}
+
+	public Anchor getAnchorAt(final BlockKey location) {
+		return grid.get(location);
+	}
+
+	public Anchor getAnchorById(final int id) {
+		for (final Anchor anchor : getAllAnchors()) {
+			if (anchor.getId() == id)
+				return anchor;
+		}
+
+		return null;
+	}
+
+	public List<Anchor> getLinkedAnchors(final Anchor anchor) {
+		return graph.getNeighbors(anchor);
+	}
+
+	public List<Anchor> getAllAnchors() {
+		return graph.getVertices();
+	}
+
+	// -----------------------------------------------------------------------------------
+	// Stage 2.2
+	// -----------------------------------------------------------------------------------
 
 	public void connectNearbyAnchors(final Anchor anchor) {
 		final World world = Bukkit.getWorld(anchor.getPosition().worldId());
@@ -95,20 +134,52 @@ public final class ResonanceNetwork {
 		return true;
 	}
 
-	public Anchor getAnchorAt(final BlockKey location) {
-		return grid.get(location);
+	// -----------------------------------------------------------------------------------
+	// Stage 2.3
+	// -----------------------------------------------------------------------------------
+
+	public void handleBlockChanged(final World world, final BlockKey location) {
+		final Anchor anchor = getAnchorAt(location);
+		if (anchor != null)
+			handleAnchorDestroyed(anchor);
+
+		revalidateLinksNear(world, location);
 	}
 
-	public Anchor getAnchorById(final int id) {
-		for (final Anchor anchor : getAllAnchors()) {
-			if (anchor.getId() == id)
-				return anchor;
+	public void handleAnchorDestroyed(final Anchor anchor) {
+		unattuneAnchor(anchor.getPosition());
+	}
+
+	public void revalidateLinksNear(final World world, final BlockKey location) {
+		final List<Anchor> nearbyAnchors = new ArrayList<>(grid.queryRadius(location, EchoLoomPlugin.getConfiguration().MAX_LINK_RADIUS).values());
+		final List<Anchor> rebuildAnchors = new ArrayList<>();
+
+		for (int i = 0; i < nearbyAnchors.size(); i++) {
+			final Anchor anchor = nearbyAnchors.get(i);
+
+			for (final Anchor other : nearbyAnchors.subList(i + 1, nearbyAnchors.size())) {
+				if (anchor.getId() == other.getId())
+					continue;
+
+				final AcousticLinkResult result = tryLink(anchor, other);
+
+				if (!result.connected() && graph.hasEdge(anchor, other)) {
+					graph.removeEdge(anchor, other);
+					rebuildAnchors.add(anchor);
+					rebuildAnchors.add(other);
+
+				} else if (result.connected() && !graph.hasEdge(anchor, other)) {
+					graph.putEdge(anchor, other, result.weight(), result.delayTicks());
+					disjointSet.unionBySize(anchor, other);
+				}
+			}
 		}
 
-		return null;
+		rebuildClustersFor(rebuildAnchors);
 	}
 
-	public List<Anchor> getAllAnchors() {
-		return graph.getVertices();
+	public void rebuildClustersFor(final Collection<Anchor> anchors) {
+		LOGGER.info("Rebuilding clusters for " + anchors.size() + " anchors.");
+		disjointSet.rebuildComponents(anchors, graph::getNeighbors);
 	}
 }

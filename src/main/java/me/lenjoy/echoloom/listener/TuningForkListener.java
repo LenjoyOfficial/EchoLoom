@@ -5,6 +5,7 @@ import me.lenjoy.echoloom.model.Anchor;
 import me.lenjoy.echoloom.model.AnchorRole;
 import me.lenjoy.echoloom.network.ResonanceNetwork;
 import me.lenjoy.echoloom.structure.BlockKey;
+import me.lenjoy.echoloom.ui.LinkVisualizer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Particle;
@@ -15,6 +16,8 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerItemHeldEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 
 public final class TuningForkListener implements Listener {
@@ -57,5 +60,20 @@ public final class TuningForkListener implements Listener {
 				player.sendMessage(Component.text("Error occured while trying to unattune anchor: " + e.getMessage(), NamedTextColor.RED));
 			}
 		}
+	}
+
+	@EventHandler
+	public void onItemSwitch(PlayerItemHeldEvent event) {
+		final Player player = event.getPlayer();
+		final ItemStack newItem = player.getInventory().getItem(event.getNewSlot());
+		final ItemStack oldItem = player.getInventory().getItem(event.getPreviousSlot());
+
+		if ((newItem != null && EchoLoomPlugin.getInstance().isTuningFork(newItem)) || (oldItem != null && EchoLoomPlugin.getInstance().isTuningFork(oldItem)))
+			LinkVisualizer.getInstance().togglePlayer(player.getUniqueId());
+	}
+
+	@EventHandler
+	public void onDisconnect(PlayerQuitEvent event) {
+		LinkVisualizer.getInstance().removePlayer(event.getPlayer().getUniqueId());
 	}
 }

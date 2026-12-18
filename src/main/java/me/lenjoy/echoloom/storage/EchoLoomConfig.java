@@ -24,6 +24,10 @@ public class EchoLoomConfig {
 	public int EMITTER_COOLDOWN_TICKS;
 	public int MAX_HOPS;
 
+	public int LINK_VISUAL_RADIUS;
+	public int LINK_VISUAL_INTERVAL_TICKS;
+	public double LINK_PARTICLE_SPACING;
+
 	public void load() {
 		final EchoLoomPlugin instance = EchoLoomPlugin.getInstance();
 
@@ -46,5 +50,9 @@ public class EchoLoomConfig {
 		AMPLITUDE_DECAY_PER_WEIGHT = instance.getConfig().getDouble("pulses.amplitude-decay-per-weight", 0.8);
 		EMITTER_COOLDOWN_TICKS = instance.getConfig().getInt("pulses.emitter-cooldown-ticks", 10);
 		MAX_HOPS = instance.getConfig().getInt("pulses.max-hops", 16);
+
+		LINK_VISUAL_RADIUS = instance.getConfig().getInt("visuals.link-visual-radius", 32);
+		LINK_VISUAL_INTERVAL_TICKS = instance.getConfig().getInt("visuals.link-visual-interval-ticks", 8);
+		LINK_PARTICLE_SPACING = instance.getConfig().getDouble("visuals.link-particle-spacing", 0.6);
 	}
 }

@@ -56,6 +56,6 @@ public final class AcousticRaycaster {
 		if (weight > config.MAX_ATTENUATION_COST)
 			return new AcousticLinkResult(false, 0.0, 0);
 
-		return new AcousticLinkResult(true, Math.max(weight, config.MIN_EDGE_WEIGHT), Math.max((int) Math.ceil(dist / config.PULSE_TRAVEL_SPEED), config.MIN_HOP_DELAY_TICKS));
+		return new AcousticLinkResult(true, weight, (int) Math.ceil(dist / config.PULSE_TRAVEL_SPEED));
 	}
 }

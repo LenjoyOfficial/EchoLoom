@@ -5,8 +5,10 @@ import java.util.Arrays;
 import io.papermc.paper.persistence.PersistentDataKey;
 import me.lenjoy.echoloom.command.EchoLoomCommand;
 import me.lenjoy.echoloom.listener.TuningForkListener;
+import me.lenjoy.echoloom.listener.WorldOcclusionListener;
 import me.lenjoy.echoloom.network.ResonanceNetwork;
 import me.lenjoy.echoloom.storage.EchoLoomConfig;
+import me.lenjoy.echoloom.ui.LinkVisualizer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -31,6 +33,11 @@ public final class EchoLoomPlugin extends JavaPlugin {
 
 	@Override
 	public void onEnable() {
+		this.config = new EchoLoomConfig();
+		this.config.load();
+
+		this.resonanceNetwork = new ResonanceNetwork();
+
 		final ShapedRecipe recipe = new ShapedRecipe(TUNING_FORK_RECIPE, createTuningForkItem());
 		recipe.shape("A A", "BAB", " C ");
 		recipe.setIngredient('A', Material.AMETHYST_SHARD);
@@ -44,11 +51,9 @@ public final class EchoLoomPlugin extends JavaPlugin {
 		Bukkit.getPluginCommand("echoloom").setTabCompleter(executor);
 
 		Bukkit.getPluginManager().registerEvents(new TuningForkListener(), this);
+		Bukkit.getPluginManager().registerEvents(new WorldOcclusionListener(), this);
 
-		this.config = new EchoLoomConfig();
-		this.config.load();
-
-		this.resonanceNetwork = new ResonanceNetwork();
+		LinkVisualizer.getInstance().start();
 	}
 
 	private ItemStack createTuningForkItem() {
@@ -85,6 +90,8 @@ public final class EchoLoomPlugin extends JavaPlugin {
 	@Override
 	public void onDisable() {
 		Bukkit.removeRecipe(TUNING_FORK_RECIPE);
+
+		LinkVisualizer.getInstance().stop();
 	}
 
 	public static EchoLoomPlugin getInstance() {
