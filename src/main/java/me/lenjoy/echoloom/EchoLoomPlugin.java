@@ -4,9 +4,11 @@ import java.util.Arrays;
 
 import io.papermc.paper.persistence.PersistentDataKey;
 import me.lenjoy.echoloom.command.EchoLoomCommand;
+import me.lenjoy.echoloom.listener.EmitterStimulusListener;
 import me.lenjoy.echoloom.listener.TuningForkListener;
 import me.lenjoy.echoloom.listener.WorldOcclusionListener;
 import me.lenjoy.echoloom.network.ResonanceNetwork;
+import me.lenjoy.echoloom.simulation.PulseScheduler;
 import me.lenjoy.echoloom.storage.EchoLoomConfig;
 import me.lenjoy.echoloom.ui.LinkVisualizer;
 import net.kyori.adventure.text.Component;
@@ -52,8 +54,10 @@ public final class EchoLoomPlugin extends JavaPlugin {
 
 		Bukkit.getPluginManager().registerEvents(new TuningForkListener(), this);
 		Bukkit.getPluginManager().registerEvents(new WorldOcclusionListener(), this);
+		Bukkit.getPluginManager().registerEvents(new EmitterStimulusListener(), this);
 
 		LinkVisualizer.getInstance().start();
+		PulseScheduler.getInstance().start();
 	}
 
 	private ItemStack createTuningForkItem() {
@@ -92,6 +96,7 @@ public final class EchoLoomPlugin extends JavaPlugin {
 		Bukkit.removeRecipe(TUNING_FORK_RECIPE);
 
 		LinkVisualizer.getInstance().stop();
+		PulseScheduler.getInstance().stop();
 	}
 
 	public static EchoLoomPlugin getInstance() {

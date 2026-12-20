@@ -25,6 +25,8 @@ public final class AcousticRaycaster {
 
 		final EchoLoomConfig config = EchoLoomPlugin.getConfiguration();
 		final ResonanceNetwork network = EchoLoomPlugin.getResonanceNetwork();
+		if (dist > config.MAX_LINK_RADIUS || dist == 0)
+			return new AcousticLinkResult(false, 0.0, 0);
 
 		final BlockIterator iter = new BlockIterator(world, sourceLoc.toVector(), direction, 0, config.MAX_LINK_RADIUS);
 		double weight = dist;
@@ -32,30 +34,35 @@ public final class AcousticRaycaster {
 		while (iter.hasNext()) {
 			final Block block = iter.next();
 			final Location location = block.getLocation();
-			if (!world.isChunkLoaded(world.getChunkAt(location.getBlockX(), location.getBlockZ())) || sourceLoc.distanceSquared(location) < 1.0 || targetLoc.distanceSquared(location) < 1.0)
+			final BlockKey blockKey = new BlockKey(location);
+			if (source.distanceSquared(blockKey) < 1.0)
 				continue;
+			if (target.distanceSquared(blockKey) < 1.0)
+				break;
 
-			if (Tag.WOOL.isTagged(block.getType()) || Tag.WOOL_CARPETS.isTagged(block.getType()))
+			if (!world.isChunkLoaded(location.getChunk()) || Tag.WOOL.isTagged(block.getType()) || Tag.WOOL_CARPETS.isTagged(block.getType()))
 				return new AcousticLinkResult(false, 0.0, 0);
 
-			if (block.getType().isAir() || block.getType().isCollidable())
+			if (block.getType().isAir() || block.isPassable())
 				continue;
 
-			if (block.getType().isTransparent()) {
+			if (!block.getType().isOccluding()) {
 				weight += config.GLASS_ATTENUATION_PER_BLOCK;
-				LOGGER.info("Transparent block detected at " + location + ", new weight: " + weight);
+				LOGGER.info("Transparent block detected at " + blockKey + ", new weight: " + weight);
+
 			} else if (block.getType() == Material.AMETHYST_BLOCK && network.getAnchorAt(new BlockKey(block.getLocation())) == null) {
 				weight += config.AMETHYST_AMPLIFICATION_PER_BLOCK;
-				LOGGER.info("Amethyst block detected at " + location + ", new weight: " + weight);
+				LOGGER.info("Amethyst block detected at " + blockKey + ", new weight: " + weight);
+
 			} else if (block.getType().isSolid()) {
 				weight += config.SOLID_ATTENUATION_PER_BLOCK;
-				LOGGER.info("Solid block detected at " + location + ", new weight: " + weight);
+				LOGGER.info("Solid block detected at " + blockKey + ", new weight: " + weight);
 			}
 		}
 
 		if (weight > config.MAX_ATTENUATION_COST)
 			return new AcousticLinkResult(false, 0.0, 0);
 
-		return new AcousticLinkResult(true, weight, (int) Math.ceil(dist / config.PULSE_TRAVEL_SPEED));
+		return new AcousticLinkResult(true, weight, (int) Math.round(dist / config.PULSE_TRAVEL_SPEED));
 	}
 }

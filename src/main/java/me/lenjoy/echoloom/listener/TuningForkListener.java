@@ -1,5 +1,7 @@
 package me.lenjoy.echoloom.listener;
 
+import java.util.logging.Logger;
+
 import me.lenjoy.echoloom.EchoLoomPlugin;
 import me.lenjoy.echoloom.model.Anchor;
 import me.lenjoy.echoloom.model.AnchorRole;
@@ -18,52 +20,67 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 
 public final class TuningForkListener implements Listener {
+
+	private final Logger LOGGER = EchoLoomPlugin.getInstance().getLogger();
 
 	@EventHandler
 	public void onPlayerInteract(final PlayerInteractEvent event) {
 		final ItemStack item = event.getItem();
 		final Player player = event.getPlayer();
-		if (item == null || event.getAction() != Action.RIGHT_CLICK_BLOCK || !player.isSneaking() || !EchoLoomPlugin.getInstance().isTuningFork(item))
+		if (item == null || event.getHand() != EquipmentSlot.HAND || !EchoLoomPlugin.getInstance().isTuningFork(item))
 			return;
 
+		event.setCancelled(true);
 		final Block block = event.getClickedBlock();
-		if (block == null || AnchorRole.fromMaterial(block.getBlockData().getMaterial()) == null)
-			return;
-
 		final ResonanceNetwork network = EchoLoomPlugin.getResonanceNetwork();
-		final BlockKey location = new BlockKey(block.getLocation());
-		final Anchor anchor = network.getAnchorAt(location);
-		if (anchor == null) {
-			try {
-				network.attuneAnchor(block);
 
-				player.sendMessage(Component.text("Anchor attuned successfully!", NamedTextColor.GREEN));
-				player.playSound(player.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1.0f, 1.0f);
-				player.spawnParticle(Particle.HAPPY_VILLAGER, block.getLocation().add(0.5, 0.5, 0.5), 10, 0.5, 0.5, 0.5);
+		if (event.getAction() == Action.RIGHT_CLICK_BLOCK && player.isSneaking()) {
+			if (block == null || AnchorRole.fromMaterial(block.getBlockData().getMaterial()) == null)
+				return;
 
-			} catch (final Exception e) {
-				player.sendMessage(Component.text("Error occured while trying to attune anchor: " + e.getMessage(), NamedTextColor.RED));
+			final BlockKey location = new BlockKey(block.getLocation());
+			final Anchor anchor = network.getAnchorAt(location);
+
+			if (anchor == null) {
+				try {
+					network.attuneAnchor(block);
+
+					player.sendMessage(Component.text("Anchor attuned successfully!", NamedTextColor.GREEN));
+					player.playSound(player.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1.0f, 1.0f);
+					player.spawnParticle(Particle.HAPPY_VILLAGER, block.getLocation().add(0.5, 0.5, 0.5), 10, 0.5, 0.5, 0.5);
+
+				} catch (final Exception e) {
+					player.sendMessage(Component.text("Error occured while trying to attune anchor: " + e.getMessage(), NamedTextColor.RED));
+					LOGGER.warning("Error occured while trying to attune anchor: " + e.getMessage());
+					e.printStackTrace();
+				}
+
+			} else {
+				try {
+					network.unattuneAnchor(location);
+
+					player.sendMessage(Component.text("Anchor unattuned successfully!", NamedTextColor.GREEN));
+					player.playSound(player.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1.0f, 0.5f);
+					player.spawnParticle(Particle.ANGRY_VILLAGER, block.getLocation().add(0.5, 0.5, 0.5), 10, 0.5, 0.5, 0.5);
+
+				} catch (final Exception e) {
+					player.sendMessage(Component.text("Error occured while trying to unattune anchor: " + e.getMessage(), NamedTextColor.RED));
+					LOGGER.warning("Error occured while trying to unattune anchor: " + e.getMessage());
+					e.printStackTrace();
+				}
 			}
-
-		} else {
-			try {
-				network.unattuneAnchor(location);
-
-				player.sendMessage(Component.text("Anchor unattuned successfully!", NamedTextColor.GREEN));
-				player.playSound(player.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1.0f, 0.5f);
-				player.spawnParticle(Particle.ANGRY_VILLAGER, block.getLocation().add(0.5, 0.5, 0.5), 10, 0.5, 0.5, 0.5);
-
-			} catch (final Exception e) {
-				player.sendMessage(Component.text("Error occured while trying to unattune anchor: " + e.getMessage(), NamedTextColor.RED));
-			}
+		} else if (event.getAction() == Action.LEFT_CLICK_AIR) {
+			LinkVisualizer.getInstance().togglePlayer(player.getUniqueId());
+			player.sendMessage(Component.text("Toggled permanent beam visibility!", NamedTextColor.GREEN));
 		}
 	}
 
 	@EventHandler
-	public void onItemSwitch(PlayerItemHeldEvent event) {
+	public void onItemSwitch(final PlayerItemHeldEvent event) {
 		final Player player = event.getPlayer();
 		final ItemStack newItem = player.getInventory().getItem(event.getNewSlot());
 		final ItemStack oldItem = player.getInventory().getItem(event.getPreviousSlot());
@@ -73,7 +90,7 @@ public final class TuningForkListener implements Listener {
 	}
 
 	@EventHandler
-	public void onDisconnect(PlayerQuitEvent event) {
+	public void onDisconnect(final PlayerQuitEvent event) {
 		LinkVisualizer.getInstance().removePlayer(event.getPlayer().getUniqueId());
 	}
 }

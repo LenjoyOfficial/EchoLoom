@@ -20,6 +20,7 @@ import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Vector;
@@ -27,7 +28,7 @@ import org.jetbrains.annotations.Nullable;
 
 import lombok.Getter;
 
-public class LinkVisualizer {
+public final class LinkVisualizer {
 
 	@Getter
 	private static final LinkVisualizer instance = new LinkVisualizer();
@@ -62,9 +63,9 @@ public class LinkVisualizer {
 		return true;
 	}
 
-	public void renderBeam(final World world, final BlockKey source, final BlockKey target, final Color color, final Collection<Player> players) {
-		final Location sourcePos = new Location(world, source.x(), source.y(), source.z()).add(0.5, 0.5, 0.5);
-		final Location targetPos = new Location(world, target.x(), target.y(), target.z()).add(0.5, 0.5, 0.5);
+	public void renderBeam(final World world, final Anchor source, final Anchor target, final Color color, final Collection<Player> players) {
+		final Location sourcePos = source.getBukkitLocation().add(0.5, 0.5, 0.5);
+		final Location targetPos = target.getBukkitLocation().add(0.5, 0.5, 0.5);
 		final Vector direction = targetPos.clone().subtract(sourcePos).toVector().normalize().multiply(EchoLoomPlugin.getConfiguration().LINK_PARTICLE_SPACING);
 
 		final double n = sourcePos.distance(targetPos) / EchoLoomPlugin.getConfiguration().LINK_PARTICLE_SPACING;
@@ -80,41 +81,36 @@ public class LinkVisualizer {
 	private final class VisualizerRunnable extends BukkitRunnable {
 		@Override
 		public void run() {
-			final List<Player> players = new ArrayList<>();
-			for (final UUID uuid : LinkVisualizer.this.players) {
-				final Player player = Bukkit.getPlayer(uuid);
-
-				if (player.isOnline())
-					players.add(player);
+			final List<Player> watchers = new ArrayList<>();
+			for (final Player player : Bukkit.getOnlinePlayers()) {
+				if (player != null && player.isOnline() && (players.contains(player.getUniqueId()) || EchoLoomPlugin.getInstance().isTuningFork(player.getInventory().getItem(EquipmentSlot.HAND))))
+					watchers.add(player);
 			}
 
 			final EchoLoomConfig config = EchoLoomPlugin.getConfiguration();
 			final ResonanceNetwork network = EchoLoomPlugin.getResonanceNetwork();
 
-			final List<Anchor> anchors = network.getAllAnchors();
 			final int radius = config.LINK_VISUAL_RADIUS;
 
-			for (int i = 0; i < anchors.size(); i++) {
-				final Anchor anchor = anchors.get(i);
-				final BlockKey pos = anchor.getPosition();
-				final World world = Bukkit.getWorld(pos.worldId());
+			for (final Player player : watchers) {
+				final List<Anchor> anchors = new ArrayList<>(network.queryRadius(player.getLocation(), radius).values());
 
-				for (final Anchor other : anchors.subList(i + 1, anchors.size())) {
-					if (!network.isLinked(anchor, other))
-						continue;
+				for (int i = 0; i < anchors.size(); i++) {
+					final Anchor anchor = anchors.get(i);
+					final BlockKey pos = anchor.getPosition();
+					final World world = Bukkit.getWorld(pos.worldId());
 
-					final List<Player> nearby = new ArrayList<>();
-					for (final Player player : players) {
-						if (player.getLocation().distanceSquared(new Location(world, pos.x(), pos.y(), pos.z())) <= radius * radius)
-							nearby.add(player);
+					for (final Anchor other : anchors.subList(i + 1, anchors.size())) {
+						if (!network.isLinked(anchor, other))
+							continue;
+
+						final double d2 = pos.distanceSquared(other.getPosition());
+						final WeightedGraph.Edge<Anchor> link = network.getLink(anchor, other);
+						final double w2 = link.weight() * link.weight();
+						final Color color = Math.abs(w2 - d2) < 1 ? Color.WHITE : w2 > d2 ? Color.AQUA : Color.YELLOW;
+
+						renderBeam(world, anchor, other, color, List.of(player));
 					}
-
-					final int d2 = (int) pos.distanceSquared(other.getPosition()) * 5;
-					final WeightedGraph.Edge<Anchor> link = network.getLink(anchor, other);
-					final int w2 = (int) (link.weight() * link.weight() * 5);
-					final Color color = w2 > d2 ? Color.AQUA : w2 == d2 ? Color.WHITE : Color.YELLOW;
-
-					renderBeam(world, anchor.getPosition(), other.getPosition(), color, nearby);
 				}
 			}
 		}

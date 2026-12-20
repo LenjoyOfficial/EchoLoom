@@ -18,7 +18,7 @@ import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-public class EchoLoomCommand implements CommandExecutor, TabCompleter {
+public final class EchoLoomCommand implements CommandExecutor, TabCompleter {
 	@Override
 	public boolean onCommand(@NotNull final CommandSender sender, @NotNull final Command command, @NotNull final String label, final @NotNull String @NotNull [] args) {
 		if (!(sender instanceof final Player player))

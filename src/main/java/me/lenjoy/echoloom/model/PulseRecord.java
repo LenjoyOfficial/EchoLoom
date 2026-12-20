@@ -1,15 +1,17 @@
 package me.lenjoy.echoloom.model;
 
 import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 
+@RequiredArgsConstructor
 @Getter
 public final class PulseRecord {
 
-	private long arrivalTick;
-	private int waveId;
-	private int frequency;
-	private int amplitude;
-	private boolean overdrive;
+	private final long arrivalTick;
+	private final int waveId;
+	private final int frequency;
+	private final double amplitude;
+	private final boolean overdrive;
 	private boolean consumed = false;
 
 	public void markConsumed() {

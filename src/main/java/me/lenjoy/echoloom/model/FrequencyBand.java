@@ -14,10 +14,10 @@ public final class FrequencyBand {
 	}
 
 	public void shiftMin(final int amount) {
-		minFrequency = Math.clamp(minFrequency + amount, 0, 24);
+		minFrequency = Math.clamp(minFrequency + amount, 0, maxFrequency);
 	}
 
 	public void shiftMax(final int amount) {
-		maxFrequency = Math.clamp(maxFrequency + amount, 0, 24);
+		maxFrequency = Math.clamp(maxFrequency + amount, minFrequency, 24);
 	}
 }

@@ -2,8 +2,10 @@ package me.lenjoy.echoloom.network;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.logging.Logger;
 
 import me.lenjoy.echoloom.EchoLoomPlugin;
@@ -14,8 +16,10 @@ import me.lenjoy.echoloom.structure.DisjointSet;
 import me.lenjoy.echoloom.structure.SpatialHashGrid;
 import me.lenjoy.echoloom.structure.WeightedGraph;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.jetbrains.annotations.Nullable;
 
 public final class ResonanceNetwork {
 
@@ -55,8 +59,18 @@ public final class ResonanceNetwork {
 		if (removed == null)
 			return false;
 
-		for (final Anchor neighbor : graph.getNeighbors(removed))
+		LOGGER.info("");
+		final Set<Anchor> toRebuild = new HashSet<>();
+		for (final Anchor neighbor : graph.getNeighbors(removed)) {
 			severLink(removed.getId(), neighbor.getId());
+
+			if (toRebuild.stream().noneMatch(a -> a.getId() == removed.getId()))
+				toRebuild.add(removed);
+			if (toRebuild.stream().noneMatch(a -> a.getId() == neighbor.getId()))
+				toRebuild.add(neighbor);
+		}
+
+		disjointSet.rebuildComponents(toRebuild, graph::getNeighbors);
 
 		graph.removeVertex(removed);
 		disjointSet.removeElement(removed);
@@ -67,7 +81,7 @@ public final class ResonanceNetwork {
 		return graph.hasEdge(a1, a2);
 	}
 
-	public WeightedGraph.Edge<Anchor> getLink(Anchor a1, Anchor a2) {
+	public WeightedGraph.Edge<Anchor> getLink(final Anchor a1, final Anchor a2) {
 		return graph.getEdge(a1, a2);
 	}
 
@@ -92,6 +106,10 @@ public final class ResonanceNetwork {
 		return graph.getVertices();
 	}
 
+	public Map<BlockKey, Anchor> queryRadius(final Location location, final double radius) {
+		return grid.queryRadius(new BlockKey(location), radius);
+	}
+
 	// -----------------------------------------------------------------------------------
 	// Stage 2.2
 	// -----------------------------------------------------------------------------------
@@ -100,7 +118,7 @@ public final class ResonanceNetwork {
 		final World world = Bukkit.getWorld(anchor.getPosition().worldId());
 
 		for (final Map.Entry<BlockKey, Anchor> entry : grid.queryRadius(anchor.getPosition(), EchoLoomPlugin.getConfiguration().MAX_LINK_RADIUS).entrySet()) {
-			if (anchor.getId() == entry.getValue().getId() || !world.isChunkLoaded(world.getChunkAt(entry.getKey().x(), entry.getKey().z())))
+			if (anchor.getId() == entry.getValue().getId() || !world.isChunkLoaded(entry.getKey().x() >> 4, entry.getKey().z() >> 4))
 				continue;
 
 			final AcousticLinkResult result = tryLink(anchor, entry.getValue());
@@ -116,7 +134,8 @@ public final class ResonanceNetwork {
 	public AcousticLinkResult tryLink(final Anchor source, final Anchor target) {
 		final AcousticLinkResult result = AcousticRaycaster.evaluateLink(Bukkit.getWorld(source.getPosition().worldId()), source.getPosition(), target.getPosition());
 
-		LOGGER.info("Evaluating link between anchors: " + source.getId() + " <-> " + target.getId() + " | Connected: " + result.connected() + ", Weight: " + result.weight() + ", Delay: " + result.delayTicks());
+		LOGGER.info("");
+		LOGGER.info("Evaluated link between anchors: " + source.getId() + " <-> " + target.getId() + " | Connected: " + result.connected() + ", Weight: " + result.weight() + ", Delay: " + result.delayTicks());
 		return result;
 	}
 
@@ -128,7 +147,6 @@ public final class ResonanceNetwork {
 			return false;
 
 		graph.removeEdge(source, target);
-		disjointSet.rebuildComponents(List.of(source, target), graph::getNeighbors);
 
 		LOGGER.info("Severed link between anchors: " + sourceId + " <-> " + targetId);
 		return true;
@@ -151,14 +169,18 @@ public final class ResonanceNetwork {
 	}
 
 	public void revalidateLinksNear(final World world, final BlockKey location) {
-		final List<Anchor> nearbyAnchors = new ArrayList<>(grid.queryRadius(location, EchoLoomPlugin.getConfiguration().MAX_LINK_RADIUS).values());
+		final int maxLinkRadius = EchoLoomPlugin.getConfiguration().MAX_LINK_RADIUS;
+		final List<Anchor> nearbyAnchors = new ArrayList<>(grid.queryRadius(location, maxLinkRadius).values());
 		final List<Anchor> rebuildAnchors = new ArrayList<>();
 
 		for (int i = 0; i < nearbyAnchors.size(); i++) {
 			final Anchor anchor = nearbyAnchors.get(i);
 
 			for (final Anchor other : nearbyAnchors.subList(i + 1, nearbyAnchors.size())) {
-				if (anchor.getId() == other.getId())
+				final BlockKey position = other.getPosition();
+				if (anchor.getId() == other.getId() || anchor.getPosition().distanceSquared(position) > maxLinkRadius * maxLinkRadius)
+					continue;
+				if (!world.isChunkLoaded(position.x() >> 4, position.z() >> 4))
 					continue;
 
 				final AcousticLinkResult result = tryLink(anchor, other);
@@ -168,7 +190,7 @@ public final class ResonanceNetwork {
 					rebuildAnchors.add(anchor);
 					rebuildAnchors.add(other);
 
-				} else if (result.connected() && !graph.hasEdge(anchor, other)) {
+				} else if (result.connected()) {
 					graph.putEdge(anchor, other, result.weight(), result.delayTicks());
 					disjointSet.unionBySize(anchor, other);
 				}
@@ -181,5 +203,21 @@ public final class ResonanceNetwork {
 	public void rebuildClustersFor(final Collection<Anchor> anchors) {
 		LOGGER.info("Rebuilding clusters for " + anchors.size() + " anchors.");
 		disjointSet.rebuildComponents(anchors, graph::getNeighbors);
+	}
+
+	// -----------------------------------------------------------------------------------
+	// Stage 3.2
+	// -----------------------------------------------------------------------------------
+
+	public int getClusterId(final Anchor anchor) {
+		final Anchor root = disjointSet.findRoot(anchor);
+		if (root == null)
+			throw new IllegalArgumentException("Anchor " + anchor.getId() + " does not have cluster root");
+
+		return root.getId();
+	}
+
+	public @Nullable WeightedGraph.PathResult<Anchor> computePulsePath(final Anchor source) {
+		return graph.findShortestPath(source, a -> a.getRole() == AnchorRole.RECEIVER);
 	}
 }

@@ -1,6 +1,8 @@
 package me.lenjoy.echoloom.structure;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -53,7 +55,24 @@ public final class SpatialHashGrid<T> {
 	public Map<BlockKey, T> queryRadius(final BlockKey location, final double radius) {
 		final Map<BlockKey, T> result = new HashMap<>();
 
-		for (int x = location.x() - (int) radius; x <= location.x() + radius; x++) {
+		final BlockKey minCell = getCellKey(location.worldId(),
+				(int) Math.floor(location.x() - radius),
+				(int) Math.floor(location.y() - radius),
+				(int) Math.floor(location.z() - radius)
+		);
+		final BlockKey maxCell = getCellKey(location.worldId(),
+				(int) Math.floor(location.x() + radius),
+				(int) Math.floor(location.y() + radius),
+				(int) Math.floor(location.z() + radius)
+		);
+		final List<Map.Entry<BlockKey, T>> items = queryItems(minCell, maxCell);
+
+		for (final Map.Entry<BlockKey, T> entry : items) {
+			if (location.distanceSquared(entry.getKey()) <= radius * radius)
+				result.put(entry.getKey(), entry.getValue());
+		}
+
+		/*for (int x = location.x() - (int) radius; x <= location.x() + radius; x++) {
 			for (int y = location.y() - (int) radius; y <= location.y() + radius; y++) {
 				for (int z = location.z() - (int) radius; z <= location.z() + radius; z++) {
 					final var key = getCellKey(location.worldId(), x, y, z);
@@ -65,7 +84,7 @@ public final class SpatialHashGrid<T> {
 						}
 				}
 			}
-		}
+		}*/
 
 		return result;
 	}
@@ -75,8 +94,15 @@ public final class SpatialHashGrid<T> {
 			throw new IllegalArgumentException("Min and max locations must be in the same world.");
 
 		final Map<BlockKey, T> result = new HashMap<>();
+		final List<Map.Entry<BlockKey, T>> items = queryItems(getCellKey(min), getCellKey(max));
 
-		for (int x = min.x(); x <= max.x(); x++) {
+		for (final Map.Entry<BlockKey, T> entry : items) {
+			final BlockKey loc = entry.getKey();
+			if (loc.x() >= min.x() && loc.y() >= min.y() && loc.z() >= min.z() && loc.x() <= max.x() && loc.y() <= max.y() && loc.z() <= max.z())
+				result.put(loc, entry.getValue());
+		}
+
+		/*for (int x = min.x(); x <= max.x(); x++) {
 			for (int y = min.y(); y <= max.y(); y++) {
 				for (int z = min.z(); z <= max.z(); z++) {
 					final var key = getCellKey(min.worldId(), x, y, z);
@@ -90,9 +116,26 @@ public final class SpatialHashGrid<T> {
 						}
 				}
 			}
-		}
+		}*/
 
 		return result;
+	}
+
+	private List<Map.Entry<BlockKey, T>> queryItems(BlockKey minCell, BlockKey maxCell) {
+		final List<Map.Entry<BlockKey, T>> items = new ArrayList<>();
+
+		for (int x = minCell.x(); x <= maxCell.x(); x++) {
+			for (int y = minCell.y(); y <= maxCell.y(); y++) {
+				for (int z = minCell.z(); z <= maxCell.z(); z++) {
+					final BlockKey cell = new BlockKey(minCell.worldId(), x, y, z);
+
+					if (grid.containsKey(cell))
+						items.addAll(grid.get(cell).entrySet());
+				}
+			}
+		}
+
+		return items;
 	}
 
 	public void clear() {
