@@ -19,6 +19,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.block.data.type.NoteBlock;
 import org.jetbrains.annotations.Nullable;
 
 public final class ResonanceNetwork {
@@ -50,6 +51,9 @@ public final class ResonanceNetwork {
 		disjointSet.makeSet(anchor);
 
 		connectNearbyAnchors(anchor);
+		if (role == AnchorRole.CHIME_EMITTER && block instanceof final NoteBlock noteBlock)
+			anchor.setEmitFrequency(noteBlock.getNote().getId());
+
 		LOGGER.info("Anchor attuned at " + location + " with ID: " + id + " and role: " + role);
 		return true;
 	}

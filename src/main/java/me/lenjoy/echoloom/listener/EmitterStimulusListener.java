@@ -28,9 +28,11 @@ public class EmitterStimulusListener implements Listener {
 			return;
 
 		final PulseEngine engine = PulseEngine.getInstance();
+		final byte note = event.getNote().getId();
 
+		anchor.setEmitFrequency(note);
 		if (!engine.isOnCooldown(anchor))
-			engine.emitTargeted(anchor, event.getNote().getId(), EchoLoomPlugin.getConfiguration().BASE_AMPLIFICATIONS.get(AnchorRole.CHIME_EMITTER));
+			engine.emitTargeted(anchor, note, EchoLoomPlugin.getConfiguration().BASE_AMPLIFICATIONS.get(AnchorRole.CHIME_EMITTER));
 	}
 
 	@EventHandler

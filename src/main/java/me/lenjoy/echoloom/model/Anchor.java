@@ -5,7 +5,7 @@ import me.lenjoy.echoloom.structure.BlockKey;
 import me.lenjoy.echoloom.structure.RingBuffer;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
-import org.joml.Vector3d;
+import org.bukkit.util.Vector;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -17,11 +17,13 @@ public final class Anchor {
 	private final int id;
 	private final BlockKey position;
 	private final AnchorRole role;
+	@Setter
+	private int emitFrequency;
 
 	private final FrequencyBand band = new FrequencyBand(0, 24);
-	private int emitFrequency;
-	private HarmonicAspect aspect;
-	private Vector3d launchDirection;
+	@Setter
+	private HarmonicAspect aspect = HarmonicAspect.KINETIC;
+	private Vector launchDirection = new Vector(1, 1, 1).normalize().multiply(0.9);
 
 	@Setter
 	private long lastEmitTick;

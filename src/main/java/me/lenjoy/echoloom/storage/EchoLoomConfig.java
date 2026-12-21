@@ -24,6 +24,24 @@ public final class EchoLoomConfig {
 	public int EMITTER_COOLDOWN_TICKS;
 	public int MAX_HOPS;
 
+	public int RING_BUFFER_CAPACITY;
+	public int INTERFERENCE_WINDOW_TICKS;
+	public double CONSTRUCTIVE_INTERFERENCE_MULTIPLIER;
+	public double MAX_OVERDRIVE_AMPLITUDE;
+	public int DISSONANCE_MAX_SEMITONES;
+
+	public double RECEIVER_RADIUS_STANDARD;
+	public double RECEIVER_RADIUS_OVERDRIVE;
+	public double KINETIC_BASE_VELOCITY;
+	public double KINETIC_MAX_VELOCITY;
+	public int MENDING_CROP_STAGES_STANDARD;
+	public int MENDING_CROP_STAGES_OVERDRIVE;
+	public int MENDING_REGEN_STANDARD_TICKS;
+	public int MENDING_REGEN_OVERDRIVE_TICKS;
+	public double WARDING_DAMAGE_STANDARD;
+	public double WARDING_DAMAGE_OVERDRIVE;
+	public int WARDING_DEBUFF_TICKS;
+
 	public int MAX_PULSES_PER_TICK;
 	public int MAX_QUEUED_PULSES;
 	public double CLUSTER_MAX_STABILITY;
@@ -58,6 +76,24 @@ public final class EchoLoomConfig {
 		AMPLITUDE_DECAY_PER_WEIGHT = instance.getConfig().getDouble("pulses.amplitude-decay-per-weight", 0.8);
 		EMITTER_COOLDOWN_TICKS = instance.getConfig().getInt("pulses.emitter-cooldown-ticks", 10);
 		MAX_HOPS = instance.getConfig().getInt("pulses.max-hops", 16);
+
+		RING_BUFFER_CAPACITY = instance.getConfig().getInt("interference.ring-buffer-capacity", 16);
+		INTERFERENCE_WINDOW_TICKS = instance.getConfig().getInt("interference.window-ticks", 6);
+		CONSTRUCTIVE_INTERFERENCE_MULTIPLIER = instance.getConfig().getDouble("interference.constructive-multiplier", 1.5);
+		MAX_OVERDRIVE_AMPLITUDE = instance.getConfig().getDouble("interference.max-overdrive-amplitude", 120);
+		DISSONANCE_MAX_SEMITONES = instance.getConfig().getInt("interference.dissonance-max-semitones", 2);
+
+		RECEIVER_RADIUS_STANDARD = instance.getConfig().getDouble("receivers.radius-standard", 5.0);
+		RECEIVER_RADIUS_OVERDRIVE = instance.getConfig().getDouble("receivers.radius-overdrive", 8.0);
+		KINETIC_BASE_VELOCITY = instance.getConfig().getDouble("receivers.kinetic.base-velocity", 0.9);
+		KINETIC_MAX_VELOCITY = instance.getConfig().getDouble("receivers.kinetic.max-velocity", 1.8);
+		MENDING_CROP_STAGES_STANDARD = instance.getConfig().getInt("receivers.mending.crop-stages-standard", 1);
+		MENDING_CROP_STAGES_OVERDRIVE = instance.getConfig().getInt("receivers.mending.crop-stages-overdrive", 3);
+		MENDING_REGEN_STANDARD_TICKS = instance.getConfig().getInt("receivers.mending.regen-duration-standard-ticks", 60);
+		MENDING_REGEN_OVERDRIVE_TICKS = instance.getConfig().getInt("receivers.mending.regen-duration-overdrive-ticks", 100);
+		WARDING_DAMAGE_STANDARD = instance.getConfig().getDouble("receivers.warding.damage-standard", 4.0);
+		WARDING_DAMAGE_OVERDRIVE = instance.getConfig().getDouble("receivers.warding.damage-overdrive", 8.0);
+		WARDING_DEBUFF_TICKS = instance.getConfig().getInt("receivers.warding.debuff-duration-ticks", 60);
 
 		MAX_PULSES_PER_TICK = instance.getConfig().getInt("stability.max-pulses-per-tick", 64);
 		MAX_QUEUED_PULSES = instance.getConfig().getInt("stability.max-queued-pulses", 1024);

@@ -38,41 +38,47 @@ public final class TuningForkListener implements Listener {
 		final Block block = event.getClickedBlock();
 		final ResonanceNetwork network = EchoLoomPlugin.getResonanceNetwork();
 
-		if (event.getAction() == Action.RIGHT_CLICK_BLOCK && player.isSneaking()) {
+		if (event.getAction() == Action.RIGHT_CLICK_BLOCK) {
 			if (block == null || AnchorRole.fromMaterial(block.getBlockData().getMaterial()) == null)
 				return;
 
 			final BlockKey location = new BlockKey(block.getLocation());
 			final Anchor anchor = network.getAnchorAt(location);
 
-			if (anchor == null) {
-				try {
-					network.attuneAnchor(block);
+			if (player.isSneaking()) {
+				if (anchor == null) {
+					try {
+						network.attuneAnchor(block);
 
-					player.sendMessage(Component.text("Anchor attuned successfully!", NamedTextColor.GREEN));
-					player.playSound(player.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1.0f, 1.0f);
-					player.spawnParticle(Particle.HAPPY_VILLAGER, block.getLocation().add(0.5, 0.5, 0.5), 10, 0.5, 0.5, 0.5);
+						player.sendMessage(Component.text("Anchor attuned successfully!", NamedTextColor.GREEN));
+						player.playSound(player.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1.0f, 1.0f);
+						player.spawnParticle(Particle.HAPPY_VILLAGER, block.getLocation().add(0.5, 0.5, 0.5), 10, 0.5, 0.5, 0.5);
 
-				} catch (final Exception e) {
-					player.sendMessage(Component.text("Error occured while trying to attune anchor: " + e.getMessage(), NamedTextColor.RED));
-					LOGGER.warning("Error occured while trying to attune anchor: " + e.getMessage());
-					e.printStackTrace();
+					} catch (final Exception e) {
+						player.sendMessage(Component.text("Error occured while trying to attune anchor: " + e.getMessage(), NamedTextColor.RED));
+						LOGGER.warning("Error occured while trying to attune anchor: " + e.getMessage());
+						e.printStackTrace();
+					}
+
+				} else {
+					try {
+						network.unattuneAnchor(location);
+
+						player.sendMessage(Component.text("Anchor unattuned successfully!", NamedTextColor.GREEN));
+						player.playSound(player.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1.0f, 0.5f);
+						player.spawnParticle(Particle.ANGRY_VILLAGER, block.getLocation().add(0.5, 0.5, 0.5), 10, 0.5, 0.5, 0.5);
+
+					} catch (final Exception e) {
+						player.sendMessage(Component.text("Error occured while trying to unattune anchor: " + e.getMessage(), NamedTextColor.RED));
+						LOGGER.warning("Error occured while trying to unattune anchor: " + e.getMessage());
+						e.printStackTrace();
+					}
 				}
 
-			} else {
-				try {
-					network.unattuneAnchor(location);
-
-					player.sendMessage(Component.text("Anchor unattuned successfully!", NamedTextColor.GREEN));
-					player.playSound(player.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1.0f, 0.5f);
-					player.spawnParticle(Particle.ANGRY_VILLAGER, block.getLocation().add(0.5, 0.5, 0.5), 10, 0.5, 0.5, 0.5);
-
-				} catch (final Exception e) {
-					player.sendMessage(Component.text("Error occured while trying to unattune anchor: " + e.getMessage(), NamedTextColor.RED));
-					LOGGER.warning("Error occured while trying to unattune anchor: " + e.getMessage());
-					e.printStackTrace();
-				}
+			} else if (anchor != null && anchor.getRole() == AnchorRole.RECEIVER) {
+				anchor.setAspect(anchor.getAspect().next());
 			}
+
 		} else if (event.getAction() == Action.LEFT_CLICK_AIR) {
 			LinkVisualizer.getInstance().togglePlayer(player.getUniqueId());
 			player.sendMessage(Component.text("Toggled permanent beam visibility!", NamedTextColor.GREEN));
