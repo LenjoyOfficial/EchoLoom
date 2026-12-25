@@ -5,6 +5,7 @@ import java.util.logging.Logger;
 import me.lenjoy.echoloom.EchoLoomPlugin;
 import me.lenjoy.echoloom.model.Anchor;
 import me.lenjoy.echoloom.model.AnchorRole;
+import me.lenjoy.echoloom.model.HarmonicAspect;
 import me.lenjoy.echoloom.network.ResonanceNetwork;
 import me.lenjoy.echoloom.structure.BlockKey;
 import me.lenjoy.echoloom.ui.LinkVisualizer;
@@ -76,7 +77,12 @@ public final class TuningForkListener implements Listener {
 				}
 
 			} else if (anchor != null && anchor.getRole() == AnchorRole.RECEIVER) {
-				anchor.setAspect(anchor.getAspect().next());
+				final HarmonicAspect nextAspect = anchor.getAspect().next();
+
+				anchor.setAspect(nextAspect);
+				player.sendMessage(Component.text("Receiver aspect switched to ", NamedTextColor.GREEN)
+						.append(Component.text(nextAspect.name(), NamedTextColor.YELLOW)));
+				player.playSound(event.getInteractionPoint(), Sound.UI_BUTTON_CLICK, 1, 2);
 			}
 
 		} else if (event.getAction() == Action.LEFT_CLICK_AIR) {

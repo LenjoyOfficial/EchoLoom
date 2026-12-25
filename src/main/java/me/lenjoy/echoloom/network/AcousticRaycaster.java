@@ -40,7 +40,7 @@ public final class AcousticRaycaster {
 			if (target.distanceSquared(blockKey) < 1.0)
 				break;
 
-			if (!world.isChunkLoaded(location.getChunk()) || Tag.WOOL.isTagged(block.getType()) || Tag.WOOL_CARPETS.isTagged(block.getType()))
+			if (!location.isChunkLoaded() || Tag.WOOL.isTagged(block.getType()) || Tag.WOOL_CARPETS.isTagged(block.getType()))
 				return new AcousticLinkResult(false, 0.0, 0);
 
 			if (block.getType().isAir() || block.isPassable())

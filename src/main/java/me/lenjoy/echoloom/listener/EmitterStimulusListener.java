@@ -9,17 +9,18 @@ import me.lenjoy.echoloom.simulation.PulseEngine;
 import me.lenjoy.echoloom.structure.BlockKey;
 import org.bukkit.block.Block;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BellRingEvent;
 import org.bukkit.event.block.NotePlayEvent;
 
-public class EmitterStimulusListener implements Listener {
+public final class EmitterStimulusListener implements Listener {
 
 	// -----------------------------------------------------------------------------------
 	// Stage 3.2
 	// -----------------------------------------------------------------------------------
 
-	@EventHandler
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
 	public void onNotePlay(final NotePlayEvent event) {
 		final Block block = event.getBlock();
 		final ResonanceNetwork network = EchoLoomPlugin.getResonanceNetwork();
@@ -35,7 +36,7 @@ public class EmitterStimulusListener implements Listener {
 			engine.emitTargeted(anchor, note, EchoLoomPlugin.getConfiguration().BASE_AMPLIFICATIONS.get(AnchorRole.CHIME_EMITTER));
 	}
 
-	@EventHandler
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
 	public void onBellRing(final BellRingEvent event) {
 		final Block block = event.getBlock();
 		final ResonanceNetwork network = EchoLoomPlugin.getResonanceNetwork();
@@ -49,9 +50,12 @@ public class EmitterStimulusListener implements Listener {
 			engine.emitBroadcast(anchor, anchor.getEmitFrequency(), EchoLoomPlugin.getConfiguration().BASE_AMPLIFICATIONS.get(AnchorRole.TOLL_EMITTER));
 	}
 
-	@EventHandler
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
 	public void onTargetHit(final TargetHitEvent event) {
 		final Block block = event.getHitBlock();
+		if (block == null)
+			return;
+
 		final ResonanceNetwork network = EchoLoomPlugin.getResonanceNetwork();
 		final Anchor anchor = network.getAnchorAt(new BlockKey(block.getLocation()));
 		if (anchor == null)
@@ -60,6 +64,6 @@ public class EmitterStimulusListener implements Listener {
 		final PulseEngine engine = PulseEngine.getInstance();
 
 		if (!engine.isOnCooldown(anchor))
-			engine.emitTargeted(anchor, event.getSignalStrength(), EchoLoomPlugin.getConfiguration().BASE_AMPLIFICATIONS.get(AnchorRole.CHIME_EMITTER));
+			engine.emitTargeted(anchor, anchor.getEmitFrequency(), event.getSignalStrength() * EchoLoomPlugin.getConfiguration().BASE_AMPLIFICATIONS.get(AnchorRole.BULLSEYE_EMITTER));
 	}
 }

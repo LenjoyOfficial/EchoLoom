@@ -1,5 +1,7 @@
 package me.lenjoy.echoloom.model;
 
+import java.util.Objects;
+
 import me.lenjoy.echoloom.EchoLoomPlugin;
 import me.lenjoy.echoloom.structure.BlockKey;
 import me.lenjoy.echoloom.structure.RingBuffer;
@@ -23,11 +25,11 @@ public final class Anchor {
 	private final FrequencyBand band = new FrequencyBand(0, 24);
 	@Setter
 	private HarmonicAspect aspect = HarmonicAspect.KINETIC;
-	private Vector launchDirection = new Vector(1, 1, 1).normalize().multiply(0.9);
+	private Vector launchDirection = new Vector(1, 1, 1).normalize();
 
 	@Setter
 	private long lastEmitTick;
-	private final RingBuffer<PulseRecord> pulseHistory = new RingBuffer<>(EchoLoomPlugin.getConfiguration().MAX_QUEUED_PULSES);
+	private final RingBuffer<PulseRecord> pulseHistory = new RingBuffer<>(EchoLoomPlugin.getConfiguration().RING_BUFFER_CAPACITY);
 
 	public Location getBukkitLocation() {
 		return new Location(Bukkit.getWorld(position.worldId()), position.x(), position.y(), position.z());
@@ -36,5 +38,10 @@ public final class Anchor {
 	@Override
 	public boolean equals(final Object obj) {
 		return obj instanceof final Anchor anchor && anchor.getId() == id;
+	}
+
+	@Override
+	public int hashCode() {
+		return Objects.hash(id);
 	}
 }

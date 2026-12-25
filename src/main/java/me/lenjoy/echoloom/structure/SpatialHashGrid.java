@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import org.jetbrains.annotations.Nullable;
+
 import lombok.RequiredArgsConstructor;
 
 @RequiredArgsConstructor
@@ -23,7 +25,7 @@ public final class SpatialHashGrid<T> {
 		grid.get(key).put(location, item);
 	}
 
-	public T remove(final BlockKey location) {
+	public @Nullable T remove(final BlockKey location) {
 		final var key = getCellKey(location);
 
 		if (grid.containsKey(key)) {
@@ -43,7 +45,7 @@ public final class SpatialHashGrid<T> {
 		return grid.containsKey(key) && grid.get(key).containsKey(location);
 	}
 
-	public T get(final BlockKey location) {
+	public @Nullable T get(final BlockKey location) {
 		final var key = getCellKey(location);
 
 		if (grid.containsKey(key))
@@ -121,7 +123,7 @@ public final class SpatialHashGrid<T> {
 		return result;
 	}
 
-	private List<Map.Entry<BlockKey, T>> queryItems(BlockKey minCell, BlockKey maxCell) {
+	private List<Map.Entry<BlockKey, T>> queryItems(final BlockKey minCell, final BlockKey maxCell) {
 		final List<Map.Entry<BlockKey, T>> items = new ArrayList<>();
 
 		for (int x = minCell.x(); x <= maxCell.x(); x++) {

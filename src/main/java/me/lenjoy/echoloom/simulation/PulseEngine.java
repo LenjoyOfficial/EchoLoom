@@ -38,13 +38,19 @@ public final class PulseEngine {
 
 		final ResonanceNetwork network = EchoLoomPlugin.getResonanceNetwork();
 		final EchoLoomConfig config = EchoLoomPlugin.getConfiguration();
-		if (network.getAllAnchors().stream().noneMatch(a -> network.getClusterId(a) == network.getClusterId(source) && a.getRole() == AnchorRole.RECEIVER))
+		final WeightedGraph.PathResult<Anchor> path = network.computePulsePath(source, frequency);
+		if (path == null) {
+			// Emit dissonant sound/particle
 			return;
+		}
 
-		final WeightedGraph.PathResult<Anchor> path = network.computePulsePath(source);
 		final Anchor next = path.path.get(1);
 		final WeightedGraph.Edge<Anchor> edge = network.getLink(source, next);
 		final double reducedAmplitude = amplitude - config.AMPLITUDE_DECAY_PER_WEIGHT * edge.weight();
+		if (reducedAmplitude <= 0) {
+			// Emit dissonant sound/particle
+			return;
+		}
 
 		final int waveId = waveCounter++;
 		final long currentTick = PulseScheduler.getInstance().getCurrentTick();
@@ -61,12 +67,13 @@ public final class PulseEngine {
 				reducedAmplitude,
 				false,
 				false,
-				0,
+				1,
 				path.path,
 				new ArrayList<>(List.of(source, next)),
 				null
 		);
-		if (!PulseScheduler.getInstance().schedule(pulse))
+
+		if (!PulseScheduler.getInstance().tryConsumeClusterBudget(pulse.clusterRootId()) || !PulseScheduler.getInstance().schedule(pulse))
 			return;
 
 		LOGGER.info("");
@@ -90,10 +97,17 @@ public final class PulseEngine {
 
 		final int waveId = waveCounter++;
 		final ArrayList<Anchor> visited = new ArrayList<>(List.of(source));
+		final int clusterId = network.getClusterId(source);
+		if (!PulseScheduler.getInstance().tryConsumeClusterBudget(clusterId))
+			return;
 
 		for (final Anchor neighbor : network.getLinkedAnchors(source)) {
 			final WeightedGraph.Edge<Anchor> edge = network.getLink(source, neighbor);
 			final double reducedAmplitude = amplitude - config.AMPLITUDE_DECAY_PER_WEIGHT * edge.weight();
+			if (reducedAmplitude <= 0) {
+				// Emit dissonant sound/particle
+				continue;
+			}
 
 			final long currentTick = PulseScheduler.getInstance().getCurrentTick();
 			final long arrivalTick = Math.round(currentTick + edge.delayTicks());
@@ -105,18 +119,19 @@ public final class PulseEngine {
 					neighbor.getId(),
 					source.getId(),
 					neighbor.getId(),
-					network.getClusterId(source),
+					clusterId,
 					frequency,
 					reducedAmplitude,
 					true,
 					false,
-					0,
+					1,
 					List.of(source, neighbor),
 					visited,
 					null
 			);
+
 			if (!PulseScheduler.getInstance().schedule(pulse))
-				return;
+				break;
 
 			LOGGER.info("");
 			LOGGER.info("Broadcasting pulse from anchor " + source.getId() + " at " + source.getPosition() + " with frequency " + frequency + " and amplitude " + reducedAmplitude +
@@ -130,5 +145,10 @@ public final class PulseEngine {
 
 	public boolean isOnCooldown(final Anchor anchor) {
 		return anchorCooldowns.containsKey(anchor.getId());
+	}
+
+	public void stopAllCooldowns() {
+		anchorCooldowns.values().forEach(cooldown -> cooldown.cancel());
+		anchorCooldowns.clear();
 	}
 }

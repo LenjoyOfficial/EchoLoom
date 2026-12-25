@@ -8,6 +8,7 @@ import me.lenjoy.echoloom.listener.EmitterStimulusListener;
 import me.lenjoy.echoloom.listener.TuningForkListener;
 import me.lenjoy.echoloom.listener.WorldOcclusionListener;
 import me.lenjoy.echoloom.network.ResonanceNetwork;
+import me.lenjoy.echoloom.simulation.PulseEngine;
 import me.lenjoy.echoloom.simulation.PulseScheduler;
 import me.lenjoy.echoloom.storage.EchoLoomConfig;
 import me.lenjoy.echoloom.ui.LinkVisualizer;
@@ -97,6 +98,7 @@ public final class EchoLoomPlugin extends JavaPlugin {
 
 		LinkVisualizer.getInstance().stop();
 		PulseScheduler.getInstance().stop();
+		PulseEngine.getInstance().stopAllCooldowns();
 	}
 
 	public static EchoLoomPlugin getInstance() {

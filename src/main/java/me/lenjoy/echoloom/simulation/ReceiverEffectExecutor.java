@@ -11,6 +11,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Location;
+import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.Tag;
 import org.bukkit.World;
@@ -38,10 +39,10 @@ public final class ReceiverEffectExecutor {
 			return;
 
 		switch (anchor.getAspect()) {
-			case KINETIC -> applyKinetic(anchor.getBukkitLocation(), anchor, pulse);
-			case MENDING -> applyMending(anchor.getBukkitLocation(), pulse);
-			case WARDING -> applyWarding(anchor.getBukkitLocation(), pulse);
-			case BEACON -> applyBeacon(anchor.getBukkitLocation(), anchor, pulse);
+			case KINETIC -> applyKinetic(anchor.getBukkitLocation().add(0.5, 0.5, 0.5), anchor, pulse);
+			case MENDING -> applyMending(anchor.getBukkitLocation().add(0.5, 0.5, 0.5), pulse);
+			case WARDING -> applyWarding(anchor.getBukkitLocation().add(0.5, 0.5, 0.5), pulse);
+			case BEACON -> applyBeacon(anchor.getBukkitLocation().add(0.5, 0.5, 0.5), anchor, pulse);
 		}
 
 		LOGGER.info("Executed harmonic aspect " + anchor.getAspect() + " for receiver at " + anchor.getPosition());
@@ -56,7 +57,9 @@ public final class ReceiverEffectExecutor {
 			if (!(entity instanceof LivingEntity) && !(entity instanceof Item))
 				continue;
 
-			entity.setVelocity(anchor.getLaunchDirection());
+			entity.setVelocity(anchor.getLaunchDirection().clone().multiply(pulse.overdrive() ? config.KINETIC_MAX_VELOCITY : config.KINETIC_BASE_VELOCITY));
+			if (pulse.overdrive())
+				world.spawnParticle(Particle.SONIC_BOOM, entity.getLocation(), 1);
 		}
 
 		world.playSound(location, Sound.ENTITY_FIREWORK_ROCKET_LAUNCH, 1, 0.5f);
@@ -72,12 +75,15 @@ public final class ReceiverEffectExecutor {
 			if (entity instanceof Monster)
 				continue;
 
-			entity.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, config.MENDING_REGEN_STANDARD_TICKS, 2));
+			entity.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, pulse.overdrive() ? config.MENDING_REGEN_OVERDRIVE_TICKS : config.MENDING_REGEN_STANDARD_TICKS, 2));
 		}
 
 		for (int dx = (int) -radius; dx <= radius; dx++) {
 			for (int dy = (int) -radius; dy <= radius; dy++) {
 				for (int dz = (int) -radius; dz <= radius; dz++) {
+					if (!world.isChunkLoaded((location.getBlockX() + dx) >> 4, (location.getBlockZ() + dz) >> 4))
+						continue;
+
 					final Block block = world.getBlockAt(location.getBlockX() + dx, location.getBlockY() + dy, location.getBlockZ() + dz);
 					final BlockData blockData = block.getBlockData();
 					if (!Tag.CROPS.isTagged(block.getType()) || !(blockData instanceof final Ageable cropBlock))
@@ -96,7 +102,7 @@ public final class ReceiverEffectExecutor {
 		final double radius = pulse.overdrive() ? config.RECEIVER_RADIUS_OVERDRIVE : config.RECEIVER_RADIUS_STANDARD;
 
 		for (final Monster monster : world.getNearbyEntitiesByType(Monster.class, location, radius)) {
-			if (monster.isDead())
+			if (monster.isDead() || monster.isMarkedInvulnerable())
 				continue;
 
 			monster.damage(pulse.overdrive() ? config.WARDING_DAMAGE_OVERDRIVE : config.WARDING_DAMAGE_STANDARD, DamageSource.builder(DamageType.GENERIC).withDamageLocation(location).build());
@@ -115,11 +121,11 @@ public final class ReceiverEffectExecutor {
 		}
 
 		final TextComponent text = Component.text("Pulse frequency: ")
-				.append(Component.text(pulse.frequency() + "Hz").color(NamedTextColor.AQUA))
+				.append(Component.text(pulse.frequency() + "Hz", NamedTextColor.AQUA))
 				.append(Component.text(" with amplitude: "))
-				.append(Component.text(pulse.amplitude()).color(NamedTextColor.YELLOW))
+				.append(Component.text(pulse.amplitude(), NamedTextColor.YELLOW))
 				.append(Component.text(" and hop count: "))
-				.append(Component.text(pulse.hopCount()).color(NamedTextColor.RED));
+				.append(Component.text(pulse.hopCount(), NamedTextColor.RED));
 		for (final Player player : world.getNearbyPlayers(location, radius)) {
 			player.sendMessage(text);
 		}

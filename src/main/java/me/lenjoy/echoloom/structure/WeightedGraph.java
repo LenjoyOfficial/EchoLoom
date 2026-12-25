@@ -91,11 +91,12 @@ public final class WeightedGraph<T> {
 		return adjacencyList.containsKey(vertex);
 	}
 
-	public @Nullable Edge<T> getEdge(T from, T to) {
-		for (final Edge<T> edge : adjacencyList.get(from)) {
-			if (edge.target.equals(to))
-				return edge;
-		}
+	public @Nullable Edge<T> getEdge(final T from, final T to) {
+		if (adjacencyList.containsKey(from))
+			for (final Edge<T> edge : adjacencyList.get(from)) {
+				if (edge.target.equals(to))
+					return edge;
+			}
 
 		return null;
 	}
@@ -110,8 +111,10 @@ public final class WeightedGraph<T> {
 
 	public List<T> getNeighbors(final T vertex) {
 		final List<T> neighbors = new ArrayList<>();
-		for (final Edge<T> edge : adjacencyList.get(vertex))
-			neighbors.add(edge.target);
+		if (adjacencyList.containsKey(vertex))
+			for (final Edge<T> edge : adjacencyList.get(vertex)) {
+				neighbors.add(edge.target);
+			}
 
 		return neighbors;
 	}

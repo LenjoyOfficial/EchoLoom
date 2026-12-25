@@ -51,7 +51,7 @@ public final class ResonanceNetwork {
 		disjointSet.makeSet(anchor);
 
 		connectNearbyAnchors(anchor);
-		if (role == AnchorRole.CHIME_EMITTER && block instanceof final NoteBlock noteBlock)
+		if (role == AnchorRole.CHIME_EMITTER && block.getBlockData() instanceof final NoteBlock noteBlock)
 			anchor.setEmitFrequency(noteBlock.getNote().getId());
 
 		LOGGER.info("Anchor attuned at " + location + " with ID: " + id + " and role: " + role);
@@ -85,15 +85,15 @@ public final class ResonanceNetwork {
 		return graph.hasEdge(a1, a2);
 	}
 
-	public WeightedGraph.Edge<Anchor> getLink(final Anchor a1, final Anchor a2) {
+	public @Nullable WeightedGraph.Edge<Anchor> getLink(final Anchor a1, final Anchor a2) {
 		return graph.getEdge(a1, a2);
 	}
 
-	public Anchor getAnchorAt(final BlockKey location) {
+	public @Nullable Anchor getAnchorAt(final BlockKey location) {
 		return grid.get(location);
 	}
 
-	public Anchor getAnchorById(final int id) {
+	public @Nullable Anchor getAnchorById(final int id) {
 		for (final Anchor anchor : getAllAnchors()) {
 			if (anchor.getId() == id)
 				return anchor;
@@ -221,7 +221,19 @@ public final class ResonanceNetwork {
 		return root.getId();
 	}
 
-	public @Nullable WeightedGraph.PathResult<Anchor> computePulsePath(final Anchor source) {
-		return graph.findShortestPath(source, a -> a.getRole() == AnchorRole.RECEIVER);
+	public List<Anchor> getClusterAnchors(final Anchor anchor) {
+		final List<Anchor> anchors = new ArrayList<>();
+		final int cluster = getClusterId(anchor);
+
+		for (final Anchor other : graph.getVertices()) {
+			if (cluster == getClusterId(other))
+				anchors.add(other);
+		}
+
+		return anchors;
+	}
+
+	public @Nullable WeightedGraph.PathResult<Anchor> computePulsePath(final Anchor source, final int frequency) {
+		return graph.findShortestPath(source, a -> a.getRole() == AnchorRole.RECEIVER && a.getBand().accepts(frequency));
 	}
 }
