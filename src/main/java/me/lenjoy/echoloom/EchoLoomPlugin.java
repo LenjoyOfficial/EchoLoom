@@ -5,12 +5,15 @@ import java.util.Arrays;
 import io.papermc.paper.persistence.PersistentDataKey;
 import me.lenjoy.echoloom.command.EchoLoomCommand;
 import me.lenjoy.echoloom.listener.EmitterStimulusListener;
+import me.lenjoy.echoloom.listener.TunerGuiListener;
 import me.lenjoy.echoloom.listener.TuningForkListener;
 import me.lenjoy.echoloom.listener.WorldOcclusionListener;
 import me.lenjoy.echoloom.network.ResonanceNetwork;
 import me.lenjoy.echoloom.simulation.PulseEngine;
 import me.lenjoy.echoloom.simulation.PulseScheduler;
 import me.lenjoy.echoloom.storage.EchoLoomConfig;
+import me.lenjoy.echoloom.ui.AnchorTunerGui;
+import me.lenjoy.echoloom.ui.ClusterHudManager;
 import me.lenjoy.echoloom.ui.LinkVisualizer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -56,12 +59,14 @@ public final class EchoLoomPlugin extends JavaPlugin {
 		Bukkit.getPluginManager().registerEvents(new TuningForkListener(), this);
 		Bukkit.getPluginManager().registerEvents(new WorldOcclusionListener(), this);
 		Bukkit.getPluginManager().registerEvents(new EmitterStimulusListener(), this);
+		Bukkit.getPluginManager().registerEvents(new TunerGuiListener(), this);
 
 		LinkVisualizer.getInstance().start();
 		PulseScheduler.getInstance().start();
+		ClusterHudManager.getInstance().start();
 	}
 
-	private ItemStack createTuningForkItem() {
+	public ItemStack createTuningForkItem() {
 		final ItemStack item = ItemStack.of(Material.AMETHYST_SHARD);
 		final ItemMeta meta = item.getItemMeta();
 
@@ -98,7 +103,9 @@ public final class EchoLoomPlugin extends JavaPlugin {
 
 		LinkVisualizer.getInstance().stop();
 		PulseScheduler.getInstance().stop();
+		ClusterHudManager.getInstance().stop();
 		PulseEngine.getInstance().stopAllCooldowns();
+		AnchorTunerGui.getInstance().closeAllViewers();
 	}
 
 	public static EchoLoomPlugin getInstance() {

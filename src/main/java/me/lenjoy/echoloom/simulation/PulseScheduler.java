@@ -118,7 +118,13 @@ public final class PulseScheduler {
 				LOGGER.info("Cluster " + entry.getKey() + " stability: " + cluster.getStability() + "/" + config.CLUSTER_MAX_STABILITY);
 			}
 
-			clusterStabilities.entrySet().removeIf(entry -> entry.getValue().getActivePulses() <= 0 && entry.getValue().getStability() == config.CLUSTER_MAX_STABILITY);
+			final ResonanceNetwork network = EchoLoomPlugin.getResonanceNetwork();
+			clusterStabilities.entrySet().removeIf(entry ->
+					{
+						final ClusterStability stability = entry.getValue();
+						return network.getClusterAnchors(entry.getKey()).isEmpty() || (stability.getActivePulses() <= 0 && stability.getStability() == config.CLUSTER_MAX_STABILITY);
+					}
+			);
 		}
 	}
 
@@ -132,7 +138,7 @@ public final class PulseScheduler {
 	}
 
 	public double getClusterStability(final int clusterId) {
-		return clusterStabilities.computeIfAbsent(clusterId, id -> new ClusterStability(EchoLoomPlugin.getConfiguration(), id)).getStability();
+		return clusterStabilities.containsKey(clusterId) ? clusterStabilities.get(clusterId).getStability() : EchoLoomPlugin.getConfiguration().CLUSTER_MAX_STABILITY;
 	}
 
 	public boolean tryConsumeClusterBudget(final int clusterId) {

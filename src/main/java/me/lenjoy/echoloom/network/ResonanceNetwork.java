@@ -221,6 +221,17 @@ public final class ResonanceNetwork {
 		return root.getId();
 	}
 
+	public List<Anchor> getClusterAnchors(final int clusterId) {
+		final List<Anchor> anchors = new ArrayList<>();
+
+		for (final Anchor other : graph.getVertices()) {
+			if (clusterId == getClusterId(other))
+				anchors.add(other);
+		}
+
+		return anchors;
+	}
+
 	public List<Anchor> getClusterAnchors(final Anchor anchor) {
 		final List<Anchor> anchors = new ArrayList<>();
 		final int cluster = getClusterId(anchor);
